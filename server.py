@@ -35,11 +35,27 @@ class Demo:
     def chat(self, message):
         with self.lock:
             now = datetime.now(IST)
+            opened = {k for k, o in self.orders.items() if o.open_claim}
             r = agent.handle(message, self.state, CUSTOMER, self.orders, self.rules, self.llm, now)
             if r.action == "escalate":
-                self.queue.append({"message": message[:200], "reply": str(r),
-                                   "time": now.strftime("%H:%M")})
+                new = [k for k, o in self.orders.items() if o.open_claim and k not in opened]
+                self.queue.append({"id": len(self.queue), "message": message[:200], "reply": str(r),
+                                   "time": now.strftime("%H:%M"), "order_id": new[0] if new else None,
+                                   "status": "pending"})
             return {"reply": str(r), "action": r.action}
+
+    def review(self, item_id, decision):
+        """Reviewer decision on a queued case. Returns a customer notice, or None if invalid."""
+        with self.lock:
+            if (type(item_id) is not int or not 0 <= item_id < len(self.queue)
+                    or decision not in ("approve", "reject")):
+                return None
+            item = self.queue[item_id]
+            if item["status"] != "pending":
+                return None
+            item["status"] = "approved" if decision == "approve" else "rejected"
+            target = "your claim on " + item["order_id"] if item["order_id"] else "your claim"
+            return f"Update: a human reviewer {item['status']} {target}. No money moves in this demo."
 
 
 def make_server(llm, port=8000):
@@ -81,7 +97,7 @@ def make_server(llm, port=8000):
         def do_POST(self):
             if not self.trusted():
                 return self.reply(403, {"error": "forbidden"})
-            if self.path not in ("/api/chat", "/api/reset"):
+            if self.path not in ("/api/chat", "/api/reset", "/api/review"):
                 return self.reply(404, {"error": "not found"})
             try:
                 size = int(self.headers.get("Content-Length", "0"))
@@ -96,6 +112,11 @@ def make_server(llm, port=8000):
             if self.path == "/api/reset":
                 demo.reset()
                 return self.reply(200, demo.snapshot())
+            if self.path == "/api/review":
+                notice = demo.review(data.get("id"), data.get("decision")) if isinstance(data, dict) else None
+                if notice is None:
+                    return self.reply(400, {"error": "bad review"})
+                return self.reply(200, {"notice": notice, **demo.snapshot()})
             message = data.get("message") if isinstance(data, dict) else None
             if not isinstance(message, str) or not message.strip():
                 return self.reply(400, {"error": "send a message"})

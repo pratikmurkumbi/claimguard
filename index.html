@@ -36,6 +36,7 @@ summary{cursor:pointer;min-height:24px}
 form{position:fixed;left:0;right:0;bottom:0;background:var(--paper);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;max-width:720px;margin:0 auto}
 input{flex:1;min-width:0;font:inherit;min-height:44px;border-radius:10px;border:1px solid var(--ink);padding:0 12px;background:var(--card);color:var(--ink)}
 .sr{position:absolute;left:-9999px}
+.q button{margin:6px 6px 0 0}
 @keyframes in{from{opacity:0;transform:translateY(4px)}}
 @media (prefers-reduced-motion:reduce){.msg{animation:none}}
 </style>
@@ -48,7 +49,7 @@ input{flex:1;min-width:0;font:inherit;min-height:44px;border-radius:10px;border:
 <h2>Try one</h2>
 <div class="chips" id="chips"></div>
 <div id="log" role="log" aria-live="polite"></div>
-<h2>Human review</h2>
+<h2>Human review · reviewer view (demo)</h2>
 <details><summary id="qsum">Queue (0)</summary><div id="queue"></div></details>
 </main>
 <form id="form"><label class="sr" for="msg">Your message</label><input id="msg" autocomplete="off" maxlength="500" placeholder="Describe your refund request"><button id="send">Send</button></form>
@@ -80,9 +81,16 @@ function render(s) {
   $("qsum").textContent = "Queue (" + s.queue.length + ")";
   $("queue").replaceChildren(...s.queue.map(q => {
     const d = el("div", "", "q");
-    d.append(el("b", q.time + " "), el("span", q.reply));
+    d.append(el("b", q.time + " "), el("span", q.reply + (q.status === "pending" ? "" : " [" + q.status + "]")));
+    if (q.status === "pending") for (const [label, decision] of [["Approve", "approve"], ["Reject", "reject"]]) {
+      const b = el("button", label); b.type = "button"; b.onclick = () => review(q.id, decision); d.append(" ", b);
+    }
     return d;
   }));
+}
+async function review(id, decision) {
+  try { const r = await api("/api/review", {id, decision}); add("bot", r.notice, decision === "approve" ? "approve" : "deny"); render(r); }
+  catch (err) { add("bot", "Could not record the decision.", "escalate"); }
 }
 function intro() { add("bot", "Hi! Tell me your order ID, why you want a refund, and the amount."); }
 $("chips").replaceChildren(...TRIES.map(t => { const b = el("button", t); b.type = "button"; b.onclick = () => { $("msg").value = t; $("msg").focus(); }; return b; }));
