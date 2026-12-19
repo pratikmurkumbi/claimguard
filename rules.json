@@ -1,0 +1,6 @@
+[
+  {"id": "R1", "category": "electronics", "reason": "change_of_mind", "window_days": 7, "outcome": "approve", "requires_unopened": true},
+  {"id": "R2", "category": "clothing", "reason": "change_of_mind", "window_days": 30, "outcome": "approve"},
+  {"id": "R3", "category": "*", "reason": "damaged", "window_days": 7, "outcome": "escalate"},
+  {"id": "R4", "category": "*", "reason": "wrong_item", "window_days": 7, "outcome": "escalate"}
+]
