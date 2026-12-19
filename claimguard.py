@@ -98,7 +98,8 @@ def _evaluate(order, claim, rules, customer_id, now):
     action = results[0]
     if action == "approve" and claim.amount_paise > AUTO_LIMIT_PAISE:
         return "escalate", "Eligible, but above the automatic approval limit.", ids
-    return action, f"Delivered {days} day(s) ago.", ids
+    note = " A human must verify this claim." if action == "escalate" else ""
+    return action, f"Delivered {days} day(s) ago.{note}", ids
 
 
 def decide(order, claim, rules, customer_id, now):
